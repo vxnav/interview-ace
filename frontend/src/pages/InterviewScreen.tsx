@@ -15,6 +15,7 @@ export function InterviewScreen() {
   const [evaluations, setEvaluations] = useState<Record<number, EvaluationResponse | null>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isEvaluating, setIsEvaluating] = useState(false);
+  const [submitting, setSubmitting] = useState<'text' | 'audio' | 'retry' | null>(null);
   const [isSavingExit, setIsSavingExit] = useState(false);
   const [error, setError] = useState('');
   const [showingEvaluation, setShowingEvaluation] = useState(false);
@@ -100,6 +101,13 @@ export function InterviewScreen() {
   const currentAnswer = answers[currentQuestion.id] || '';
   const currentEvaluation = evaluations[currentQuestion.id];
   const hasUnevaluatedAnswer = Boolean(answerRecords[currentQuestion.id]) && !currentEvaluation;
+  const isBusy = submitting !== null || isEvaluating;
+
+  const clearRecording = () => {
+    setRecordedAudio(null);
+    setRecordingUrl(null);
+    setRecordingSeconds(0);
+  };
 
   const evaluateSavedAnswer = async (answer: AnswerResponse) => {
     setError('');
@@ -124,14 +132,19 @@ export function InterviewScreen() {
       return;
     }
 
+    setError('');
+    setSubmitting('text');
     try {
       const answer = savedAnswer ?? await apiClient.submitAnswer(currentQuestion.id, currentAnswer);
       setAnswerRecords(previous => ({ ...previous, [currentQuestion.id]: answer }));
       setAnswers(previous => ({ ...previous, [currentQuestion.id]: answer.transcript || currentAnswer }));
+      clearRecording();
       await evaluateSavedAnswer(answer);
     } catch (err) {
       const message = err instanceof APIError ? err.message : 'Failed to evaluate answer';
       setError(message);
+    } finally {
+      setSubmitting(null);
     }
   };
 
@@ -194,26 +207,34 @@ export function InterviewScreen() {
     const savedAnswer = answerRecords[currentQuestion.id];
     if (!savedAnswer && !recordedAudio) return;
 
+    setError('');
+    setSubmitting('audio');
     try {
       const answer = savedAnswer ?? await apiClient.submitAudioAnswer(currentQuestion.id, recordedAudio!);
       setAnswerRecords(previous => ({ ...previous, [currentQuestion.id]: answer }));
       setAnswers(previous => ({ ...previous, [currentQuestion.id]: answer.transcript || '' }));
+      clearRecording();
       await evaluateSavedAnswer(answer);
     } catch (err) {
       const message = err instanceof APIError ? err.message : 'Failed to save recording';
       setError(message);
+    } finally {
+      setSubmitting(null);
     }
   };
 
   const handleRetryEvaluation = async () => {
     const answer = answerRecords[currentQuestion.id];
     if (answer) {
+      setSubmitting('retry');
       await evaluateSavedAnswer(answer);
+      setSubmitting(null);
     }
   };
 
   const handleNext = () => {
     setShowingEvaluation(false);
+    clearRecording();
     if (currentQuestionIndex < questions.length - 1) {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
     } else {
@@ -273,7 +294,7 @@ export function InterviewScreen() {
             <button
               type="button"
               onClick={handleSaveAndExit}
-              disabled={isEvaluating || isSavingExit}
+              disabled={isBusy || isSavingExit}
               className="text-xs text-text-tertiary hover:text-accent-primary transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isSavingExit ? 'Saving...' : 'Save & Exit'}
@@ -317,7 +338,7 @@ export function InterviewScreen() {
                 }
                 placeholder="Take your time. Be thoughtful and thorough."
                 className="w-full h-56 px-5 py-4 bg-dark-surface border border-border-subtle rounded-lg text-text-primary placeholder-text-tertiary focus:outline-none focus:ring-1 focus:ring-accent-primary focus:border-accent-primary resize-none transition-all"
-                disabled={isEvaluating}
+                disabled={isBusy}
               />
               <div className="mt-3 flex justify-between items-center">
                 <p className="text-xs text-text-tertiary">
@@ -325,15 +346,15 @@ export function InterviewScreen() {
                 </p>
                 <Button
                   variant="primary"
-                  isLoading={isEvaluating}
+                  isLoading={submitting === 'text'}
                   onClick={handleSaveAnswer}
-                  disabled={!currentAnswer.trim()}
+                  disabled={!currentAnswer.trim() || isBusy || isRecording}
                 >
                   {hasUnevaluatedAnswer ? 'Evaluate saved answer →' : 'Submit answer →'}
                 </Button>
               </div>
 
-              {hasUnevaluatedAnswer && (
+              {hasUnevaluatedAnswer && (!isBusy || submitting === 'retry') && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-accent-primary/40 bg-dark-elevated rounded-lg p-4">
                   <p className="text-sm text-text-secondary">
                     Evaluation failed. Your answer was saved and can be retried.
@@ -341,7 +362,7 @@ export function InterviewScreen() {
                   <Button
                     type="button"
                     variant="secondary"
-                    isLoading={isEvaluating}
+                    isLoading={submitting === 'retry'}
                     onClick={handleRetryEvaluation}
                   >
                     Retry evaluation
@@ -356,7 +377,7 @@ export function InterviewScreen() {
                       type="button"
                       variant="secondary"
                       onClick={handleStartRecording}
-                      disabled={isEvaluating}
+                      disabled={isBusy}
                     >
                       Start recording
                     </Button>
@@ -380,7 +401,8 @@ export function InterviewScreen() {
                     <Button
                       type="button"
                       variant="primary"
-                      isLoading={isEvaluating}
+                      isLoading={submitting === 'audio'}
+                      disabled={isBusy}
                       onClick={handleSubmitRecording}
                     >
                       Submit recording →
