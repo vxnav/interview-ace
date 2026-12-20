@@ -21,7 +21,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://interview-ace-six-gamma.vercel.app",  # live site
+        "https://interview-ace-main.vercel.app",  # live site
         "http://localhost:5173",  # local development
     ],
     allow_credentials=True,
