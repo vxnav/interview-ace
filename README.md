@@ -2,6 +2,9 @@
 
 A full-stack AI mock interview app for practicing role-specific interview questions and reviewing feedback afterward.
 
+**Live app:** https://interview-ace-main.vercel.app  
+**API docs:** https://interview-ace-r2ju.onrender.com/docs
+
 ## What it does
 
 InterviewAce lets a user register, upload a resume, start a mock interview for a target role, and answer generated questions by text or recorded audio. Each answer is evaluated for correctness, communication, and filler words. Completed interviews include an overall score, detailed results, history, and an analytics view of score trends and topic performance.
@@ -146,6 +149,18 @@ npm run dev
 
 Open `http://localhost:5173` in a browser.
 
+## Deployment
+
+| Part | Host | URL |
+| --- | --- | --- |
+| Frontend | Vercel | https://interview-ace-main.vercel.app |
+| Backend | Render | https://interview-ace-r2ju.onrender.com |
+
+- `frontend/vercel.json` rewrites all paths to `index.html` so client-side routes work on reload.
+- Set `VITE_API_URL` on Vercel to the backend URL.
+- Set `GROQ_API_KEY`, `SECRET_KEY` and `DATABASE_URL` (a Neon PostgreSQL connection string) on Render.
+- CORS allows only the live frontend and `http://localhost:5173`. To deploy the frontend elsewhere, update `allow_origins` in `backend/app/main.py`.
+
 ## Environment Variables
 
 | Variable | Required | Purpose |
@@ -197,8 +212,8 @@ Text answers skip transcription and start at the saved-answer step. The evaluati
 ## Current Limitations
 
 - Groq access is required for question generation, transcription, and evaluation.
-- Resume files are stored locally in `backend/uploads`; there is no cloud file storage or production deployment configuration.
-- The default SQLite database is intended for local development.
+- Uploaded resumes and audio recordings are stored on the backend's local filesystem (`uploads/`); there is no cloud file storage.
+- The default SQLite database is intended for local development. A hosted SQLite file or upload folder is lost on redeploy unless it is on persistent storage.
 - The analytics page reports evaluated interview performance; it is not a measure of objective skill proficiency.
 - The "Practice these areas" control on Analytics is currently a placeholder.
 
@@ -207,5 +222,5 @@ Text answers skip transcription and start at the saved-answer step. The evaluati
 - Add targeted practice from analytics results.
 - Support selecting multiple question topics in one interview configuration.
 - Add richer interview settings and question review before starting.
-- Add deployment configuration, production storage, and tighter production CORS settings.
+- Add persistent production storage for the database and uploads.
 - Add more automated API and UI test coverage.
