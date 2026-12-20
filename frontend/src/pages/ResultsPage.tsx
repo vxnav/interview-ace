@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { apiClient, APIError } from '../services/api';
 import { Button, Card, ErrorMessage, LoadingSpinner } from '../components';
